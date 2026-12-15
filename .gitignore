@@ -23,3 +23,6 @@ yarn-error.log*
 # System Files
 .DS_Store
 Thumbs.db
+
+# Local workspace data (credits, saved nodes, generated image files)
+.data/
