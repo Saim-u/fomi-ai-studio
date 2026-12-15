@@ -40,8 +40,6 @@ export default function WorkspacePage() {
     prompt,
     setPrompt,
     activeCanvasPrompt,
-    mode,
-    setMode,
     count,
     setCount,
     aspectRatio,
@@ -54,8 +52,6 @@ export default function WorkspacePage() {
     setSeed,
     negativePrompt,
     setNegativePrompt,
-    guidanceScale,
-    setGuidanceScale,
     credits,
     results,
     history,
@@ -76,9 +72,8 @@ export default function WorkspacePage() {
 
   // View state: 'canvas' (Fomi Canvas iteration tree) or 'grid' (classic studio)
   const [viewMode, setViewMode] = useState('canvas');
-  const [activeTool, setActiveTool] = useState('image-gen');
   const [activeHistoryId, setActiveHistoryId] = useState(null);
-  const [previewItem, setPreviewItem] = useState(null);
+  const [previewId, setPreviewId] = useState(null);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -87,6 +82,9 @@ export default function WorkspacePage() {
   const showToast = useCallback((message, type = 'success') => {
     setToast({ isOpen: true, message, type });
   }, []);
+
+  // The preview item is derived from results so favorite/upscale updates show up live
+  const previewItem = previewId ? results.find((r) => r.id === previewId) || null : null;
 
   // Lock page scroll while the mobile controls sheet is open
   useEffect(() => {
@@ -133,7 +131,7 @@ export default function WorkspacePage() {
 
   const handleSelectHistoryItem = (item) => {
     setActiveHistoryId(item.id);
-    setPreviewItem(item);
+    setPreviewId(item.id);
   };
 
   // Preview cycling helpers
@@ -144,11 +142,11 @@ export default function WorkspacePage() {
   const hasNext = currentPreviewIndex >= 0 && currentPreviewIndex < results.length - 1;
 
   const handlePrevPreview = () => {
-    if (hasPrev) setPreviewItem(results[currentPreviewIndex - 1]);
+    if (hasPrev) setPreviewId(results[currentPreviewIndex - 1].id);
   };
 
   const handleNextPreview = () => {
-    if (hasNext) setPreviewItem(results[currentPreviewIndex + 1]);
+    if (hasNext) setPreviewId(results[currentPreviewIndex + 1].id);
   };
 
   // Nodes selected for A/B comparison
@@ -158,11 +156,6 @@ export default function WorkspacePage() {
     <div className="min-h-screen w-full min-w-0 overflow-x-hidden bg-canvas text-content-primary flex flex-col selection:bg-accent selection:text-white">
       {/* 1. Top Navigation Bar */}
       <Navbar
-        activeTool={activeTool}
-        onSelectTool={(toolId) => {
-          setActiveTool(toolId);
-          showToast(`Selected tool: ${toolId}`, 'info');
-        }}
         credits={credits}
         viewMode={viewMode}
         onToggleViewMode={(nextMode) => {
@@ -170,8 +163,6 @@ export default function WorkspacePage() {
           setMobileDrawerOpen(false);
         }}
         onOpenPalette={() => setIsPaletteOpen(true)}
-        onOpenGallery={() => showToast('Opening Inspiration Gallery', 'info')}
-        onOpenAssets={() => showToast('Opening Project Assets', 'info')}
       />
 
       {/* 2. Sub-Header History / Roll Strip */}
@@ -192,7 +183,7 @@ export default function WorkspacePage() {
             selectedCompareIds={selectedCompareIds}
             onToggleCompare={(id) => toggleCompareNode(id, showToast)}
             onBranchFromNode={(node) => branchFromNode(node, showToast)}
-            onPreviewNode={setPreviewItem}
+            onPreviewNode={(node) => setPreviewId(node.id)}
             onUpscaleNode={(node) => upscale(node, showToast)}
             onToggleFavorite={(id) => toggleFavorite(id, showToast)}
             onShowToast={showToast}
@@ -242,8 +233,6 @@ export default function WorkspacePage() {
             prompt={prompt}
             setPrompt={setPrompt}
             onRandomPrompt={setRandomPrompt}
-            mode={mode}
-            setMode={setMode}
             count={count}
             setCount={setCount}
             aspectRatio={aspectRatio}
@@ -256,8 +245,6 @@ export default function WorkspacePage() {
             setSeed={setSeed}
             negativePrompt={negativePrompt}
             setNegativePrompt={setNegativePrompt}
-            guidanceScale={guidanceScale}
-            setGuidanceScale={setGuidanceScale}
             onGenerate={handleGenerate}
             isGenerating={isGenerating}
             credits={credits}
@@ -306,8 +293,6 @@ export default function WorkspacePage() {
                     prompt={prompt}
                     setPrompt={setPrompt}
                     onRandomPrompt={setRandomPrompt}
-                    mode={mode}
-                    setMode={setMode}
                     count={count}
                     setCount={setCount}
                     aspectRatio={aspectRatio}
@@ -320,8 +305,6 @@ export default function WorkspacePage() {
                     setSeed={setSeed}
                     negativePrompt={negativePrompt}
                     setNegativePrompt={setNegativePrompt}
-                    guidanceScale={guidanceScale}
-                    setGuidanceScale={setGuidanceScale}
                     onGenerate={handleGenerate}
                     isGenerating={isGenerating}
                     credits={credits}
@@ -341,7 +324,7 @@ export default function WorkspacePage() {
             activeStyle={style}
             isGenerating={isGenerating}
             generatingCount={count}
-            onPreview={setPreviewItem}
+            onPreview={(item) => setPreviewId(item.id)}
             onUpscale={(item) => upscale(item, showToast)}
             onToggleFavorite={(id) => toggleFavorite(id, showToast)}
             onSelectPrompt={(p) => {
@@ -394,7 +377,7 @@ export default function WorkspacePage() {
       <PreviewModal
         isOpen={Boolean(previewItem)}
         item={previewItem}
-        onClose={() => setPreviewItem(null)}
+        onClose={() => setPreviewId(null)}
         onNext={handleNextPreview}
         onPrev={handlePrevPreview}
         hasNext={hasNext}

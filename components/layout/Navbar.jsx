@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import {
   Search,
-  Bell,
   Menu,
   X,
   CreditCard,
@@ -13,8 +12,6 @@ import {
   LogOut,
   LayoutGrid,
   GitBranch,
-  Images,
-  FolderKanban,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import Image from 'next/image';
@@ -25,9 +22,7 @@ import Image from 'next/image';
  * Labels collapse to icons below the md breakpoint so the header never overflows.
  */
 export default function Navbar({
-  credits = 148,
-  onOpenGallery,
-  onOpenAssets,
+  credits = 150,
   viewMode = 'canvas',
   onToggleViewMode,
   onOpenPalette,
@@ -123,38 +118,6 @@ export default function Navbar({
             <span className="text-[11px] text-content-secondary">credits</span>
           </div>
 
-          {/* Quick icon buttons */}
-          <button
-            type="button"
-            onClick={onOpenGallery}
-            aria-label="Open inspiration gallery"
-            title="Gallery"
-            className="p-2 rounded-btn text-content-secondary hover:text-content-primary hover:bg-base-subtle border border-transparent hover:border-border-subtle transition-colors hidden sm:inline-flex min-w-[34px] min-h-[34px] items-center justify-center"
-          >
-            <Images className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAssets}
-            aria-label="Open project assets"
-            title="Project Assets"
-            className="p-2 rounded-btn text-content-secondary hover:text-content-primary hover:bg-base-subtle border border-transparent hover:border-border-subtle transition-colors hidden sm:inline-flex min-w-[34px] min-h-[34px] items-center justify-center"
-          >
-            <FolderKanban className="w-4 h-4" />
-          </button>
-
-          {/* Notification bell */}
-          <button
-            type="button"
-            aria-label="View notifications"
-            title="Notifications"
-            className="relative p-2 rounded-btn text-content-secondary hover:text-content-primary hover:bg-base-subtle border border-transparent hover:border-border-subtle transition-colors min-w-[34px] min-h-[34px] flex items-center justify-center"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-accent" />
-          </button>
-
           {/* Avatar / Account Dropdown */}
           <div className="relative">
             <button
@@ -167,7 +130,7 @@ export default function Navbar({
               <div className="w-6 h-6 rounded-btn overflow-hidden bg-base-subtle flex items-center justify-center text-xs font-medium text-content-primary">
                 <Image
                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80"
-                  alt="Sana Profile"
+                  alt="Profile"
                   width={24}
                   height={24}
                   className="w-full h-full object-cover"
@@ -180,8 +143,8 @@ export default function Navbar({
             {userDropdownOpen && (
               <div className="absolute right-0 mt-1.5 w-52 rounded-panel bg-surface-elevated border border-border-subtle p-1 shadow-floating z-50 animate-in fade-in zoom-in-95 duration-100">
                 <div className="px-3 py-2 border-b border-border-subtle mb-1">
-                  <p className="text-xs font-medium text-content-primary">Sana (Fashion Pro)</p>
-                  <p className="text-[11px] text-content-secondary truncate">sana@fomi.art</p>
+                  <p className="text-xs font-medium text-content-primary">Local workspace</p>
+                  <p className="text-[11px] text-content-secondary truncate">No account needed</p>
                   <div className="mt-1 flex items-center justify-between text-[11px] text-content-secondary">
                     <span>Balance:</span>
                     <span className="font-medium text-content-primary">{credits} credits</span>
@@ -251,28 +214,6 @@ export default function Navbar({
               <Search className="w-4 h-4 text-content-secondary" />
               <span>Search commands</span>
               <kbd className="ml-auto text-[10px] font-mono text-content-secondary">⌘K</kbd>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenGallery?.();
-                closeMobileMenu();
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-btn text-xs text-content-primary hover:bg-base-subtle transition-colors"
-            >
-              <Images className="w-4 h-4 text-content-secondary" />
-              <span>Inspiration Gallery</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenAssets?.();
-                closeMobileMenu();
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-btn text-xs text-content-primary hover:bg-base-subtle transition-colors"
-            >
-              <FolderKanban className="w-4 h-4 text-content-secondary" />
-              <span>Project Assets</span>
             </button>
           </div>
         </div>

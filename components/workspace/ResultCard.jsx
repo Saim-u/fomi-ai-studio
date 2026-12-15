@@ -10,7 +10,7 @@ import {
   Check,
   ZoomIn,
 } from 'lucide-react';
-import { cn, downloadImage, copyToClipboard } from '../../lib/utils';
+import { cn, downloadImage, copyToClipboard, absoluteUrl } from '../../lib/utils';
 
 /**
  * ResultCard displays an individual generated artwork in studio grid.
@@ -29,7 +29,7 @@ const ResultCard = memo(function ResultCard({
 
   const handleShare = async (e) => {
     e.stopPropagation();
-    const success = await copyToClipboard(item.url);
+    const success = await copyToClipboard(absoluteUrl(item.url));
     if (success) {
       setIsCopied(true);
       onShowToast?.('Image URL copied to clipboard!', 'success');
@@ -171,7 +171,7 @@ const ResultCard = memo(function ResultCard({
 
         <div className="flex items-center justify-between text-[10px] text-white/80 font-mono">
           <span>Seed: {item.seed || 'Auto'}</span>
-          <span>{item.model || 'Fomi AI'}</span>
+          <span>{item.model || 'Unknown'}</span>
         </div>
       </div>
     </article>

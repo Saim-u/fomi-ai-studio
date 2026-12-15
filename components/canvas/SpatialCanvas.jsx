@@ -95,12 +95,15 @@ export default function SpatialCanvas({
     return () => el.removeEventListener('wheel', handleWheel);
   }, [updatePan, updateZoom]);
 
-  // Calculate layout coordinates for nodes in a clean spatial tree
+  // Calculate layout coordinates for nodes in a clean spatial tree.
+  // Nodes arrive newest first, so we reverse them: every parent is placed
+  // before its children and can be looked up in the map.
   const positionedNodes = useMemo(() => {
+    const ordered = [...nodes].reverse();
     const nodeMap = new Map();
     let rootCount = 0;
 
-    return nodes.map((node, index) => {
+    return ordered.map((node, index) => {
       const parent = node.parentId ? nodeMap.get(node.parentId) : null;
 
       let x, y;
@@ -111,7 +114,7 @@ export default function SpatialCanvas({
         x = parent.x + 320;
         y = parent.y + siblingIndex * 260 - 40;
       } else {
-        // Root spine node: stack down the primary column
+        // Root spine node (or orphan): stack down the primary column
         x = 100;
         y = 120 + rootCount * 360;
         rootCount++;
@@ -124,6 +127,7 @@ export default function SpatialCanvas({
         width: 250,
         height: 310,
         childCount: 0,
+        rootNumber: parent ? null : rootCount,
       };
       nodeMap.set(node.id, positioned);
       return positioned;
@@ -346,6 +350,19 @@ export default function SpatialCanvas({
         </span>
       </div>
 
+      {/* Empty canvas hint */}
+      {nodes.length === 0 && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 p-6 text-center pointer-events-none">
+          <GitBranch className="w-6 h-6 text-content-tertiary" />
+          <p className="text-sm font-medium text-content-primary">
+            {isGenerating ? 'Generating your first image...' : 'No images on the canvas yet'}
+          </p>
+          <p className="text-xs text-content-secondary max-w-xs">
+            Type a prompt in the bar below and press Generate. Each result becomes a node you can branch from.
+          </p>
+        </div>
+      )}
+
       {/* Pannable & Zoomable Scene */}
       <div
         className="absolute inset-0 origin-top-left transition-transform duration-75"
@@ -448,7 +465,7 @@ export default function SpatialCanvas({
                       node.parentId ? 'text-accent font-medium' : 'text-content-secondary'
                     )}
                   >
-                    {node.parentId ? `Branch #${node.id.slice(-4)}` : `Root #${index + 1}`}
+                    {node.parentId ? `Branch #${node.id.slice(-4)}` : `Root #${node.rootNumber ?? index + 1}`}
                   </span>
                 </div>
 

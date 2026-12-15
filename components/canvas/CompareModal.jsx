@@ -85,7 +85,7 @@ export default function CompareModal({
                 Candidate A (#{nodeA.id.slice(-4)})
               </span>
               <span className="px-2 py-0.5 rounded-btn bg-base-subtle border border-border-subtle text-[10px] text-content-secondary font-mono">
-                {nodeA.model || 'Fomi Ultra'}
+                {nodeA.model || 'Unknown'}
               </span>
             </div>
             <div className="relative flex-1 w-full min-h-[260px] rounded-btn overflow-hidden bg-base-subtle border border-border-subtle mb-3">
@@ -133,7 +133,7 @@ export default function CompareModal({
                 Candidate B (#{nodeB.id.slice(-4)})
               </span>
               <span className="px-2 py-0.5 rounded-btn bg-base-subtle border border-border-subtle text-[10px] text-content-secondary font-mono">
-                {nodeB.model || 'Fomi Pro'}
+                {nodeB.model || 'Unknown'}
               </span>
             </div>
             <div className="relative flex-1 w-full min-h-[260px] rounded-btn overflow-hidden bg-base-subtle border border-border-subtle mb-3">

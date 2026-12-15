@@ -7,8 +7,6 @@ import {
   X,
   SlidersHorizontal,
   Palette,
-  Image as ImageIcon,
-  Video,
   CornerDownLeft,
   Check,
   Zap,
@@ -34,8 +32,6 @@ export default function ControlPanel({
   prompt,
   setPrompt,
   onRandomPrompt,
-  mode,
-  setMode,
   count,
   setCount,
   aspectRatio,
@@ -48,8 +44,6 @@ export default function ControlPanel({
   setSeed,
   negativePrompt,
   setNegativePrompt,
-  guidanceScale,
-  setGuidanceScale,
   onGenerate,
   isGenerating,
   credits,
@@ -85,39 +79,6 @@ export default function ControlPanel({
         className
       )}
     >
-      {/* Top Mode Tabs: Image vs Video */}
-      <div className="flex items-center p-0.5 rounded-card bg-base-subtle border border-border-subtle">
-        <button
-          type="button"
-          onClick={() => setMode('image')}
-          className={cn(
-            'flex-1 flex items-center justify-center gap-2 py-1.5 rounded-btn text-xs font-medium transition-all duration-150 border',
-            mode === 'image'
-              ? 'bg-surface-elevated text-content-primary border-border-subtle shadow-subtle'
-              : 'text-content-secondary border-transparent hover:text-content-primary'
-          )}
-        >
-          <ImageIcon className={cn('w-3.5 h-3.5', mode === 'image' && 'text-accent')} />
-          <span>Image</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('video')}
-          className={cn(
-            'flex-1 flex items-center justify-center gap-2 py-1.5 rounded-btn text-xs font-medium transition-all duration-150 border',
-            mode === 'video'
-              ? 'bg-surface-elevated text-content-primary border-border-subtle shadow-subtle'
-              : 'text-content-secondary border-transparent hover:text-content-primary'
-          )}
-        >
-          <Video className={cn('w-3.5 h-3.5', mode === 'video' && 'text-accent')} />
-          <span>Video</span>
-          <span className="text-[9px] px-1 py-0.2 rounded-btn bg-accent-subtle text-accent border border-accent/30 font-mono">
-            New
-          </span>
-        </button>
-      </div>
-
       {/* Prompt Textarea */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
@@ -318,28 +279,6 @@ export default function ControlPanel({
               placeholder="blurry, distorted, extra limbs, lowres..."
               className="w-full px-2.5 py-1.5 rounded-btn bg-base-subtle/60 border border-border-subtle text-xs text-content-primary placeholder:text-content-secondary/60 outline-none focus:bg-base-surface focus:border-accent"
             />
-          </div>
-
-          {/* Guidance Scale slider */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-medium text-content-secondary">Guidance Scale (CFG)</span>
-              <span className="font-mono text-accent font-medium">{guidanceScale}</span>
-            </div>
-            <input
-              type="range"
-              min="1"
-              max="20"
-              step="0.5"
-              value={guidanceScale}
-              onChange={(e) => setGuidanceScale(parseFloat(e.target.value))}
-              className="w-full h-1.5 bg-base-subtle rounded-btn appearance-none cursor-pointer accent-accent"
-            />
-            <div className="flex justify-between text-[9px] text-content-secondary font-mono">
-              <span>Creative (4.0)</span>
-              <span>Balanced (7.5)</span>
-              <span>Strict (15.0)</span>
-            </div>
           </div>
 
           {/* Seed Input */}

@@ -101,8 +101,8 @@ export default function CommandBar({
             className="hidden md:flex items-center gap-1.5 px-2.5 py-2 rounded-btn bg-base-subtle hover:bg-base-muted border border-border-subtle text-xs text-content-secondary hover:text-content-primary transition-colors shrink-0"
           >
             <Cpu className="w-3.5 h-3.5 text-content-secondary" />
-            <span className="font-medium text-content-primary truncate max-w-[90px]">
-              {selectedModel.name.replace('Fomi ', '')}
+            <span className="font-medium text-content-primary truncate max-w-[120px]">
+              {selectedModel.name}
             </span>
           </button>
 

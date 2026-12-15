@@ -13,7 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { cn, downloadImage, copyToClipboard } from '../../lib/utils';
+import { cn, downloadImage, copyToClipboard, absoluteUrl, formatRelativeTime } from '../../lib/utils';
 import Button from '../ui/Button';
 
 /**
@@ -202,16 +202,16 @@ export default function PreviewModal({
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 rounded-btn bg-base-subtle border border-border-subtle space-y-0.5">
                 <span className="text-[10px] uppercase text-content-secondary font-mono">Model</span>
-                <p className="font-medium text-content-primary truncate">{item.model || 'Fomi Ultra 2.5'}</p>
+                <p className="font-medium text-content-primary truncate">{item.model || 'Unknown'}</p>
               </div>
 
               <div className="p-2.5 rounded-btn bg-base-subtle border border-border-subtle space-y-0.5">
                 <span className="text-[10px] uppercase text-content-secondary font-mono">Seed</span>
                 <div className="flex items-center justify-between">
-                  <p className="font-mono text-content-primary">{item.seed || '948210'}</p>
+                  <p className="font-mono text-content-primary">{item.seed ?? 'Auto'}</p>
                   <button
                     type="button"
-                    onClick={() => handleCopy(String(item.seed || '948210'), 'Seed')}
+                    onClick={() => item.seed !== undefined && handleCopy(String(item.seed), 'Seed')}
                     className="text-content-secondary hover:text-content-primary"
                     aria-label="Copy seed value"
                   >
@@ -227,7 +227,7 @@ export default function PreviewModal({
 
               <div className="p-2.5 rounded-btn bg-base-subtle border border-border-subtle space-y-0.5">
                 <span className="text-[10px] uppercase text-content-secondary font-mono">Generated</span>
-                <p className="text-content-primary">{item.createdAt || 'Just now'}</p>
+                <p className="text-content-primary">{formatRelativeTime(item.createdAt)}</p>
               </div>
             </div>
           </div>
@@ -237,18 +237,19 @@ export default function PreviewModal({
             <Button
               variant="primary"
               size="md"
+              disabled={Boolean(item.isUpscaled)}
               onClick={() => onUpscale?.(item)}
               leftIcon={<Sparkles className="w-4 h-4" />}
               className="w-full font-medium"
             >
-              Upscale to 4K Ultra-Res
+              {item.isUpscaled ? 'Already upscaled' : 'Upscale to higher resolution'}
             </Button>
 
             <div className="grid grid-cols-3 gap-1.5">
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => downloadImage(item.url, `fomi-${item.seed}.jpg`)}
+                onClick={() => downloadImage(item.url, `fomi-${item.id}.jpg`)}
                 leftIcon={<Download className="w-3.5 h-3.5" />}
               >
                 Download
@@ -256,7 +257,7 @@ export default function PreviewModal({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => handleCopy(item.url, 'Image Link')}
+                onClick={() => handleCopy(absoluteUrl(item.url), 'Image Link')}
                 leftIcon={<Share2 className="w-3.5 h-3.5" />}
               >
                 Share
