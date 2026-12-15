@@ -32,7 +32,7 @@ Inspired by the creative workflows of professional designers, art directors, and
 
 ## 🛠️ Tech Stack & Architecture
 
-- **Next.js 14 App Router:** Clean client/server boundaries with route handlers (`/api/generate` and `/api/history`).
+- **Next.js 14 App Router:** Clean client/server boundaries with route handlers (`/api/generate`, `/api/history`, `/api/items`, `/api/images/[name]`).
 - **JavaScript (ES6+):** Pure JavaScript without TypeScript overhead.
 - **Tailwind CSS:** Premium black & orange editorial theme (`#0A0A0A` canvas, `#171717` surfaces, `#EA580C` accent), 1px borders, ambient shadows, and shimmer animations.
 - **Custom UI Components:** Zero external UI libraries (`Button`, `Dropdown`, `Accordion`, `Skeleton`, `Toast`).
@@ -49,8 +49,10 @@ app/
   page.js                   # Master view integrating Spatial Canvas & Studio Grid
   globals.css               # Tailwind directives, sleek scrollbars, shimmer keyframes
   api/
-    generate/route.js       # Mock POST generation API with 1.5s latency & deterministic seeds
-    history/route.js        # Mock GET route delivering filmstrip history
+    generate/route.js       # POST generation: validates, calls Pollinations, saves image files + nodes, deducts credits
+    history/route.js        # GET saved nodes + credits
+    items/route.js          # PATCH favorite/upscale, DELETE clear canvas
+    images/[name]/route.js  # Serves saved image files from .data/images/
 components/
   canvas/
     SpatialCanvas.jsx       # Infinite canvas, SVG branch lines, node placement & zooming
@@ -72,16 +74,41 @@ components/
     Skeleton.jsx            # Shimmer loading cards
     Toast.jsx               # Auto-dismissing slide-in notifications
 lib/
-  constants.js              # Aspect ratios, models, style presets, config
-  mockData.js               # History dataset with parent-child tree lineage
-  utils.js                  # Hashing, clipboard, download, cn helpers
+  constants.js              # Aspect ratios, real models, style presets, config
+  imageService.js           # Pollinations calls, prompt/style composition, key fallback
+  store.js                  # Server persistence: .data/db.json + .data/images/
+  mockData.js               # Starter prompt ideas only (no fake history)
+  utils.js                  # Hashing, clipboard, download, relative time, cn helpers
 hooks/
-  useGeneration.js          # Unified generation & iteration tree state management
+  useGeneration.js          # Workspace state synced with the API (items, credits, branching, compare)
   useMediaQuery.js          # Responsive viewport listener
+.data/                      # Local runtime data (gitignored): db.json + images/
 PRODUCT_THINKING.md         # Full Product Thinking submission document
 ```
 
 ---
+
+## 🔁 How Generation Actually Works
+
+1. The browser sends `POST /api/generate` with the prompt, style, model, ratio, seed, negative prompt and parent node id.
+2. The route builds the final prompt (style presets add their prompt modifier), checks credits and parent lineage, then calls Pollinations.
+3. Each image is downloaded and saved as a file in `.data/images/`.
+4. Node metadata (`id`, `parentId`, `url`, `seed`, real `model`, `createdAt`, ...) is saved in `.data/db.json`.
+5. Credits are deducted only for images that were saved.
+6. `GET /api/images/[name]` serves saved files; `GET /api/history` returns saved nodes and credits; `PATCH /api/items` handles favorite and upscale; `DELETE /api/items` clears the canvas and its files.
+
+### Real Models and the API Key
+
+The model selector uses real Pollinations models: **Z-Image Turbo** (`tongyi-mai/z-image-turbo`), **MOSS Image** (`openmoss/moss-image`) and **MAI Image 2.7 Flash** (`microsoft/mai-image-2.7-flash`).
+
+- **With `POLLINATIONS_API_KEY`:** the selected model runs, batches up to 8 images run in parallel, and upscaling works immediately.
+- **Without a key:** the app uses the key-free legacy endpoint. That endpoint only runs one anonymous model (`sana`), ignores model selection, and allows 1 image every 45 seconds per network. The app limits no-key generation to 1 image per request, records the real model name (`Sana (no-key fallback)`), and reports this in a notice.
+
+Set the key in `.env.local` (see `.env.example`):
+
+```bash
+POLLINATIONS_API_KEY=your_key_here
+```
 
 ## ⚙️ Quick Start
 
@@ -89,10 +116,13 @@ PRODUCT_THINKING.md         # Full Product Thinking submission document
 # 1. Install dependencies
 npm install
 
-# 2. Run local development server
+# 2. Optional: add your API key for real models and batches
+cp .env.example .env.local
+
+# 3. Run local development server
 npm run dev
 
-# 3. Build for production
+# 4. Build for production
 npm run build
 npm run start
 ```
