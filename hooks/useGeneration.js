@@ -1,32 +1,33 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { mockHistory, mockPrompts } from '../lib/mockData';
+import { mockPrompts } from '../lib/mockData';
 import { APP_CONFIG, AI_MODELS, STYLE_PRESETS, ASPECT_RATIOS } from '../lib/constants';
 
 /**
  * useGeneration hook
- * Encapsulates full generation state, API communications, iteration trees,
- * branching logic, and credit balance.
+ * Owns workspace state and talks to the API routes:
+ * - GET  /api/history   load saved nodes + credits
+ * - POST /api/generate  create images (roots or branches)
+ * - PATCH /api/items    favorite / upscale a node
+ * - DELETE /api/items   clear the canvas
+ *
+ * The server is the source of truth for items and credits. The hook only
+ * mirrors the latest server response in React state.
  */
 export function useGeneration() {
-  const [prompt, setPrompt] = useState(
-    'A professional portrait photograph of a smiling 31-year-old tech-enabled woman with warm brown eyes and soft auburn hair, cream-colored cashmere sweater, muted gallery backdrop'
-  );
-  const [activeCanvasPrompt, setActiveCanvasPrompt] = useState(prompt);
-  const [mode, setMode] = useState('image');
+  const [prompt, setPrompt] = useState(mockPrompts[0] || '');
+  const [activeCanvasPrompt, setActiveCanvasPrompt] = useState('');
   const [count, setCount] = useState(4);
   const [aspectRatio, setAspectRatio] = useState('1:1');
-  const [model, setModel] = useState('fomi-ultra');
+  const [model, setModel] = useState(AI_MODELS[0].id);
   const [style, setStyle] = useState('photorealistic');
   const [seed, setSeed] = useState('');
   const [negativePrompt, setNegativePrompt] = useState('');
-  const [guidanceScale, setGuidanceScale] = useState(7.5);
   const [credits, setCredits] = useState(APP_CONFIG.defaultCredits);
 
-  // Creative results & iteration nodes
+  // Saved canvas nodes (newest first). Used by canvas, grid and history strip.
   const [results, setResults] = useState([]);
-  const [history, setHistory] = useState([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [error, setError] = useState(null);
@@ -35,30 +36,28 @@ export function useGeneration() {
   const [branchParent, setBranchParent] = useState(null);
   const [selectedCompareIds, setSelectedCompareIds] = useState([]);
 
-  // Load history from API route on mount
+  // Load saved nodes + credits on mount
   useEffect(() => {
     let mounted = true;
-    async function fetchHistory() {
+
+    async function loadWorkspace() {
       try {
-        const res = await fetch('/api/history');
-        if (res.ok) {
-          const data = await res.json();
-          if (mounted && data?.history) {
-            setHistory(data.history);
-            // Preload canvas with full iteration history
-            setResults(data.history);
-          }
+        const res = await fetch('/api/history', { cache: 'no-store' });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(data?.error || `Could not load workspace (HTTP ${res.status})`);
         }
-      } catch {
-        if (mounted) {
-          setHistory(mockHistory);
-          setResults(mockHistory);
-        }
+        if (!mounted) return;
+        setResults(Array.isArray(data?.items) ? data.items : []);
+        if (typeof data?.credits === 'number') setCredits(data.credits);
+      } catch (err) {
+        if (mounted) setError(err.message || 'Could not load workspace');
       } finally {
         if (mounted) setIsLoadingHistory(false);
       }
     }
-    fetchHistory();
+
+    loadWorkspace();
     return () => {
       mounted = false;
     };
@@ -70,12 +69,24 @@ export function useGeneration() {
     setPrompt(mockPrompts[randomIndex]);
   }, []);
 
-  // Set branch parent from an existing node
+  // Set branch parent from an existing node and inherit its settings
   const branchFromNode = useCallback((node, toastCallback) => {
     setBranchParent(node);
-    setPrompt(node.prompt);
-    if (node.aspectRatio) setAspectRatio(node.aspectRatio);
-    toastCallback?.(`Branching from Node #${node.id.slice(-4)}. Modifications will inherit parent lineage.`, 'info');
+    setPrompt(node.prompt || '');
+    if (node.aspectRatio && ASPECT_RATIOS.some((r) => r.id === node.aspectRatio)) {
+      setAspectRatio(node.aspectRatio);
+    }
+    if (node.style && STYLE_PRESETS.some((s) => s.id === node.style)) {
+      setStyle(node.style);
+    }
+    if (node.modelId && AI_MODELS.some((m) => m.id === node.modelId)) {
+      setModel(node.modelId);
+    }
+    setNegativePrompt(node.negativePrompt || '');
+    toastCallback?.(
+      `Branching from node #${node.id.slice(-4)}. Settings are inherited from the parent.`,
+      'info'
+    );
   }, []);
 
   // Cancel branch
@@ -101,33 +112,32 @@ export function useGeneration() {
     setSelectedCompareIds([]);
   }, []);
 
-  // Execute generation with parent branch tracking
+  // Generate a root batch, or a single child node when branching
   const generate = useCallback(
     async (toastCallback) => {
-      if (!prompt.trim() || isGenerating) return;
+      const trimmedPrompt = prompt.trim();
+      if (!trimmedPrompt || isGenerating) return;
 
-      if (credits < count) {
-        toastCallback?.('Insufficient credits to generate this batch!', 'error');
+      const batchCount = branchParent ? 1 : count;
+      if (credits < batchCount) {
+        toastCallback?.(`Not enough credits. Need ${batchCount}, have ${credits}.`, 'error');
         return;
       }
 
       setIsGenerating(true);
       setError(null);
-      setActiveCanvasPrompt(prompt);
+      setActiveCanvasPrompt(trimmedPrompt);
 
       try {
-        const parentId = branchParent ? branchParent.id : null;
-
         const payload = {
-          prompt: prompt.trim(),
-          count: branchParent ? 1 : count, // Single branch node or root batch
+          prompt: trimmedPrompt,
+          count: batchCount,
           aspectRatio,
           model,
           style,
-          seed: seed || undefined,
+          seed: seed === '' || seed === null ? undefined : seed,
           negativePrompt: negativePrompt.trim() || undefined,
-          guidanceScale,
-          parentId,
+          parentId: branchParent ? branchParent.id : null,
         };
 
         const res = await fetch('/api/generate', {
@@ -136,102 +146,131 @@ export function useGeneration() {
           body: JSON.stringify(payload),
         });
 
+        const data = await res.json().catch(() => null);
         if (!res.ok) {
-          throw new Error(`Generation failed with status ${res.status}`);
+          throw new Error(data?.error || `Generation failed (HTTP ${res.status})`);
         }
 
-        const data = await res.json();
-        const newImages = (data.images || []).map((img) => ({
-          ...img,
-          parentId,
-        }));
+        const newImages = Array.isArray(data?.images) ? data.images : [];
+        if (typeof data?.credits === 'number') {
+          setCredits(data.credits);
+        }
 
-        // Deduct credits
-        setCredits((prev) => Math.max(0, prev - (branchParent ? 1 : count)));
-
-        // Prepend new images to results and history
         setResults((prev) => [...newImages, ...prev]);
-        setHistory((prev) => [...newImages, ...prev]);
 
         toastCallback?.(
           branchParent
-            ? `Branched new node from parent #${branchParent.id.slice(-4)}!`
-            : `Synthesized ${newImages.length} creative variations!`,
+            ? `Branched a new node from parent #${branchParent.id.slice(-4)}.`
+            : `Generated ${newImages.length} image${newImages.length === 1 ? '' : 's'}.`,
           'success'
         );
+        if (data?.notice) {
+          toastCallback?.(data.notice, 'info');
+        }
 
-        // Reset branch context after successful branch
         setBranchParent(null);
       } catch (err) {
         console.error('Generation error:', err);
         setError(err.message || 'Error occurred while generating');
-        toastCallback?.('Generation failed. Please try again.', 'error');
+        toastCallback?.(err.message || 'Generation failed. Please try again.', 'error');
       } finally {
         setIsGenerating(false);
       }
     },
-    [prompt, count, aspectRatio, model, style, seed, negativePrompt, guidanceScale, credits, isGenerating, branchParent]
+    [
+      prompt,
+      count,
+      aspectRatio,
+      model,
+      style,
+      seed,
+      negativePrompt,
+      credits,
+      isGenerating,
+      branchParent,
+    ]
   );
 
-  // Upscale image simulation
-  const upscale = useCallback((item, toastCallback) => {
-    toastCallback?.(`Upscaling "${item.prompt.slice(0, 30)}..." to 4K Master`, 'info');
-    setTimeout(() => {
-      setResults((prev) =>
-        prev.map((r) =>
-          r.id === item.id
-            ? {
-                ...r,
-                width: 3840,
-                height: 3840,
-                isUpscaled: true,
-                model: `${r.model || 'Fomi Ultra'} (4K Master)`,
-              }
-            : r
-        )
-      );
-      toastCallback?.('4K Upscaling complete!', 'success');
-    }, 1200);
+  // Upscale: the server re-renders the image at a larger size
+  const upscale = useCallback(async (item, toastCallback) => {
+    if (!item || !item.id) return;
+    if (item.isUpscaled) {
+      toastCallback?.('This image is already upscaled.', 'info');
+      return;
+    }
+
+    toastCallback?.('Upscaling image to a larger size...', 'info');
+
+    try {
+      const res = await fetch('/api/items', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: item.id, action: 'upscale' }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || `Upscale failed (HTTP ${res.status})`);
+      }
+
+      if (data?.item) {
+        setResults((prev) => prev.map((r) => (r.id === data.item.id ? data.item : r)));
+      }
+
+      const label = data?.notice || `Upscaled to ${data?.item?.width}×${data?.item?.height}.`;
+      toastCallback?.(label, 'success');
+    } catch (err) {
+      console.error('Upscale error:', err);
+      toastCallback?.(err.message || 'Upscale failed.', 'error');
+    }
   }, []);
 
-  // Toggle favorite flag
-  const toggleFavorite = useCallback((id, toastCallback) => {
-    let nowFavorite = false;
-    setResults((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          nowFavorite = !item.isFavorite;
-          return { ...item, isFavorite: nowFavorite };
-        }
-        return item;
-      })
-    );
-    setHistory((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          return { ...item, isFavorite: !item.isFavorite };
-        }
-        return item;
-      })
-    );
-    toastCallback?.(
-      nowFavorite ? 'Added to favorites' : 'Removed from favorites',
-      'info'
-    );
+  // Toggle favorite on the server, then mirror the saved item
+  const toggleFavorite = useCallback(async (id, toastCallback) => {
+    try {
+      const res = await fetch('/api/items', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'favorite' }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || `Could not update favorite (HTTP ${res.status})`);
+      }
+
+      if (data?.item) {
+        setResults((prev) => prev.map((r) => (r.id === data.item.id ? data.item : r)));
+      }
+      toastCallback?.(data?.item?.isFavorite ? 'Added to favorites' : 'Removed from favorites', 'info');
+    } catch (err) {
+      console.error('Favorite error:', err);
+      toastCallback?.(err.message || 'Could not update favorite.', 'error');
+    }
   }, []);
 
-  // Clear workspace canvas
-  const clearCanvas = useCallback((toastCallback) => {
-    setResults([]);
-    toastCallback?.('Canvas cleared. History preserved.', 'info');
+  // Clear canvas: deletes all nodes and stored image files on the server
+  const clearCanvas = useCallback(async (toastCallback) => {
+    try {
+      const res = await fetch('/api/items', { method: 'DELETE' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || `Could not clear canvas (HTTP ${res.status})`);
+      }
+
+      setResults([]);
+      setSelectedCompareIds([]);
+      setBranchParent(null);
+      if (typeof data?.credits === 'number') setCredits(data.credits);
+      toastCallback?.('Canvas cleared. Saved images were deleted.', 'info');
+    } catch (err) {
+      console.error('Clear canvas error:', err);
+      toastCallback?.(err.message || 'Could not clear canvas.', 'error');
+    }
   }, []);
 
   return {
     prompt,
     setPrompt,
     activeCanvasPrompt,
-    mode,
-    setMode,
     count,
     setCount,
     aspectRatio,
@@ -244,11 +283,9 @@ export function useGeneration() {
     setSeed,
     negativePrompt,
     setNegativePrompt,
-    guidanceScale,
-    setGuidanceScale,
     credits,
     results,
-    history,
+    history: results,
     isGenerating,
     isLoadingHistory,
     error,
